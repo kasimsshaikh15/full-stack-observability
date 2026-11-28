@@ -33,7 +33,7 @@ public class VitalsResource {
   }
 
 
-
+// API to check whether Vitals service is working
   @GET
   public String getVitals() {
     return "Vitals API working";

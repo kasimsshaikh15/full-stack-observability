@@ -100,6 +100,8 @@ export class App {
     void this.router.navigate(['/route-exercise'], {queryParams: {value: this.argumentControl.value}});
   }
 
+
+  // Method to check the Vitals API connectivit
   protected checkVitals(): void {
     this.http.get('http://localhost:8080/api/metrics/vitals', {
       responseType: 'text'

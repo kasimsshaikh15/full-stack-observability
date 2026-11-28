@@ -100,6 +100,20 @@ export class App {
     void this.router.navigate(['/route-exercise'], {queryParams: {value: this.argumentControl.value}});
   }
 
+  protected checkVitals(): void {
+    this.http.get('http://localhost:8080/api/metrics/vitals', {
+      responseType: 'text'
+    }).subscribe({
+      next: (response) => {
+        this.result.set(response);
+      },
+      error: (error) => {
+        this.result.set(`Vitals API failed: HTTP ${error.status}`);
+      }
+    });
+  }
+
+
   protected reverse(): void {
     const {tracer, operationAttemptsCounter, operationFailuresCounter, operationDurationMs} = getAppTelemetry();
     const operationName = 'reverse';

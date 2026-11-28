@@ -13,12 +13,16 @@ import java.util.logging.Logger;
 import com.utils.services.Boundary;
 import com.utils.services.control.VitalsMetricsServiceSimple;
 import com.utils.services.entity.VitalMetricRequest;
+import jakarta.ws.rs.GET;
+
 
 @Path("/api/metrics/vitals")
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
 @Boundary
 public class VitalsResource {
+
+
   private static final Logger LOGGER = Logger.getLogger(VitalsResource.class.getName());
 
   private final VitalsMetricsServiceSimple vitalsMetricsService;
@@ -27,6 +31,14 @@ public class VitalsResource {
   public VitalsResource(VitalsMetricsServiceSimple vitalsMetricsService) {
     this.vitalsMetricsService = vitalsMetricsService;
   }
+
+
+
+  @GET
+  public String getVitals() {
+    return "Vitals API working";
+  }
+
 
   @POST
   public Response recordVital(VitalMetricRequest request) {

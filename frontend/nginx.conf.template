@@ -1,0 +1,50 @@
+# Serves the Angular app and forwards API + telemetry calls to the Quarkus backend.
+# The browser only ever talks to this one origin: no CORS, and the backend
+# and OpenTelemetry Collector are never exposed directly.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # ---- Calls forwarded to the backend --------------------------------
+    # CHECK: change these paths to match your backend's REST and
+    # telemetry-proxy endpoints (see backend/README.md).
+    location /api/ {
+        proxy_pass ${BACKEND_URL};
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # traceparent/tracestate headers are passed through unchanged,
+        # so frontend and backend spans stay in the same trace
+    }
+
+    location /v1/ {           # OTLP/HTTP paths: /v1/traces, /v1/metrics, /v1/logs
+        proxy_pass ${BACKEND_URL};
+        proxy_set_header Host $host;
+        client_max_body_size 5m;
+    }
+
+    # ---- Angular single-page app ----------------------------------------
+    location / {
+        try_files $uri $uri/ /index.html;   # deep links go to Angular's router
+    }
+
+    # Hashed build files can be cached forever; index.html never
+    location ~* \.(js|css|woff2?|png|jpg|svg|ico)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+}

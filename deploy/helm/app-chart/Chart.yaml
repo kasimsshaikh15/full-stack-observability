@@ -1,0 +1,6 @@
+apiVersion: v2
+name: app-chart
+description: Generic chart used for both the Angular frontend and the Quarkus backend
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

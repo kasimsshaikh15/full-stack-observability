@@ -1,0 +1,23 @@
+image:
+  repository: docker.io/your-dockerhub-user/observability-frontend
+
+replicaCount: 1
+
+env:
+  BACKEND_URL: http://backend      # the backend's Kubernetes Service (port 80)
+
+probes:
+  livenessPath: /healthz
+  readinessPath: /healthz
+  initialDelaySeconds: 3
+
+readOnlyRootFilesystem: false      # Nginx writes its config from the template at startup
+
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits:   { memory: 128Mi }
+
+# Only the frontend is exposed; /api and /v1 are proxied to the backend by Nginx
+ingress:
+  enabled: true
+  host: observability.dev.example.com

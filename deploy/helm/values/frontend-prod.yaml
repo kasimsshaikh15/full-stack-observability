@@ -1,0 +1,26 @@
+image:
+  repository: docker.io/your-dockerhub-user/observability-frontend
+
+env:
+  BACKEND_URL: http://backend
+
+probes:
+  livenessPath: /healthz
+  readinessPath: /healthz
+  initialDelaySeconds: 3
+
+readOnlyRootFilesystem: false
+
+resources:
+  requests: { cpu: 100m, memory: 64Mi }
+  limits:   { memory: 128Mi }
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+
+ingress:
+  enabled: true
+  host: observability.example.com
+  tlsSecret: observability-tls

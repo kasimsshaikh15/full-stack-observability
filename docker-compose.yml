@@ -1,0 +1,45 @@
+# Full stack on one machine (a single server, or the CI end-to-end test stage).
+#   docker compose up -d --build
+#   App:     http://localhost:8081
+#   Grafana: http://localhost:3000   (admin / admin)
+#
+# grafana/otel-lgtm is one container holding the OpenTelemetry Collector,
+# Grafana, Tempo (traces), Loki (logs) and Prometheus/Mimir (metrics) -
+# the same stack Quarkus DevServices starts for you in dev mode.
+
+services:
+  frontend:
+    image: ${REGISTRY:-local}/observability-frontend:${TAG:-latest}
+    build: ./frontend
+    ports:
+      - "8081:8080"
+    environment:
+      BACKEND_URL: http://backend:8080
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  backend:
+    image: ${REGISTRY:-local}/observability-backend:${TAG:-latest}
+    build: ./backend
+    ports:
+      - "8080:8080"
+    environment:
+      QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4317
+      # CHECK: if your telemetry proxy uses its own property for the
+      # OTLP/HTTP target, set it here too, e.g.
+      # APP_TELEMETRY_PROXY_TARGET: http://otel-lgtm:4318
+    depends_on:
+      - otel-lgtm
+    restart: unless-stopped
+
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.8.1
+    ports:
+      - "3000:3000"           # Grafana only; 4317/4318 stay on the internal network
+    volumes:
+      - lgtm-data:/data
+    restart: unless-stopped
+
+volumes:
+  lgtm-data:

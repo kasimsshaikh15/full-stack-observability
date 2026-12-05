@@ -1,0 +1,41 @@
+# Defaults. Overridden by deploy/helm/values/<app>-<env>.yaml
+
+image:
+  repository: docker.io/your-dockerhub-user/CHANGE-ME
+  tag: "set-by-ci"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []          # e.g. [{ name: registry-credentials }]
+
+replicaCount: 1
+containerPort: 8080
+
+env: {}                       # KEY: value
+envFromSecret: ""             # name of a Secret loaded as env vars
+
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits:   { memory: 512Mi }
+
+# Health checks. If a path is empty, a TCP check on the port is used instead.
+probes:
+  livenessPath: ""
+  readinessPath: ""
+  initialDelaySeconds: 10
+
+readOnlyRootFilesystem: true
+
+service:
+  port: 80
+
+ingress:
+  enabled: false
+  className: nginx
+  host: ""
+  tlsSecret: ""
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70

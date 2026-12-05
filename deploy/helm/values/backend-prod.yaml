@@ -1,0 +1,19 @@
+image:
+  repository: docker.io/your-dockerhub-user/observability-backend
+
+env:
+  QUARKUS_PROFILE: prod
+  QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4317
+
+# probes:
+#   livenessPath: /q/health/live
+#   readinessPath: /q/health/ready
+
+resources:
+  requests: { cpu: 500m, memory: 512Mi }
+  limits:   { memory: 1Gi }
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6

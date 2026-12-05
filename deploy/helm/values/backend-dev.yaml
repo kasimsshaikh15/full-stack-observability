@@ -1,0 +1,19 @@
+image:
+  repository: docker.io/your-dockerhub-user/observability-backend
+
+replicaCount: 1
+
+env:
+  QUARKUS_PROFILE: prod
+  QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4317
+  # CHECK: telemetry-proxy target property, if your backend has one
+  # APP_TELEMETRY_PROXY_TARGET: http://otel-lgtm:4318
+
+# Uncomment once quarkus-smallrye-health is in pom.xml (TCP check is used until then)
+# probes:
+#   livenessPath: /q/health/live
+#   readinessPath: /q/health/ready
+
+resources:
+  requests: { cpu: 200m, memory: 384Mi }
+  limits:   { memory: 768Mi }

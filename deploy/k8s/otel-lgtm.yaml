@@ -1,0 +1,59 @@
+5# Observability stack for each namespace (install once per environment):
+#   kubectl apply -n observability-dev -f deploy/k8s/otel-lgtm.yaml
+#
+# grafana/otel-lgtm = OpenTelemetry Collector + Grafana + Tempo + Loki + Prometheus
+# in one Pod. Good for dev and small setups. For production at scale, install
+# the separate Helm charts instead (opentelemetry-collector, tempo, loki,
+# kube-prometheus-stack, grafana).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: otel-lgtm-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-lgtm
+  labels: { app: otel-lgtm }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: otel-lgtm }
+  template:
+    metadata:
+      labels: { app: otel-lgtm }
+    spec:
+      containers:
+        - name: otel-lgtm
+          image: grafana/otel-lgtm:0.8.1
+          ports:
+            - { name: grafana,   containerPort: 3000 }
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+          resources:
+            requests: { cpu: 250m, memory: 1Gi }
+            limits:   { memory: 2Gi }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: otel-lgtm-data }
+---
+# Internal only (ClusterIP). The Collector is never exposed to the internet;
+# open Grafana with:  kubectl port-forward svc/otel-lgtm 3000:3000
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-lgtm
+spec:
+  selector: { app: otel-lgtm }
+  ports:
+    - { name: grafana,   port: 3000, targetPort: grafana }
+    - { name: otlp-grpc, port: 4317, targetPort: otlp-grpc }
+    - { name: otlp-http, port: 4318, targetPort: otlp-http }

@@ -51,7 +51,7 @@ branch. Replace `<AWS_ACCOUNT_ID>` with your AWS account ID:
     "Condition": {
       "StringEquals": {
         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-        "token.actions.githubusercontent.com:sub": "repo:psardinha/full-stack-observability:ref:refs/heads/main"
+        "token.actions.githubusercontent.com:sub": "repo:kasimshaikh15/full-stack-observability:ref:refs/heads/main"
       }
     }
   }]

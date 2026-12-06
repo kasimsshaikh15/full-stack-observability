@@ -6,8 +6,7 @@ replicaCount: 1
 env:
   QUARKUS_PROFILE: prod
   QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4317
-  # CHECK: telemetry-proxy target property, if your backend has one
-  # APP_TELEMETRY_PROXY_TARGET: http://otel-lgtm:4318
+  OTEL_PROXY_COLLECTOR_URL: http://otel-lgtm:4318
 
 # Uncomment once quarkus-smallrye-health is in pom.xml (TCP check is used until then)
 # probes:

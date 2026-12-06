@@ -6,13 +6,13 @@ export const environment = {
   telemetry: {
     serviceName: 'observability-client',
     serviceVersion: APP_VERSION,
-    deploymentEnvironment: 'production',
-    traceExportUrl: 'http://localhost:8080/otel/v1/traces',
-    metricExportUrl: 'http://localhost:8080/otel/v1/metrics',
-    logExportUrl: 'http://localhost:8080/otel/v1/logs',    
+    deploymentEnvironment: 'dev',
+    traceExportUrl: '/otel/v1/traces',
+    metricExportUrl: '/otel/v1/metrics',
+    logExportUrl: '/otel/v1/logs',
     traceSampleRatio: 1,
     metricExportIntervalMillis: 10000,
-    propagateTraceHeaderCorsUrls: [/^https?:\/\/localhost:8080\//],
+    propagateTraceHeaderCorsUrls: [/\/(utils|api)\//],
     ignoreUrls: ['/otel/v1/traces', '/otel/v1/metrics', '/otel/v1/logs'],
   },
 };

@@ -103,7 +103,7 @@ export class App {
 
   // Method to check the Vitals API connectivit
   protected checkVitals(): void {
-    this.http.get('http://localhost:8080/api/metrics/vitals', {
+    this.http.get(`${environment.apiBaseUrl}/api/metrics/vitals`, {
       responseType: 'text'
     }).subscribe({
       next: (response) => {

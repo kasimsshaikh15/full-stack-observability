@@ -1,0 +1,166 @@
+name: Build and deploy dev to EKS
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test frontend and backend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Run backend tests
+        working-directory: backend
+        run: |
+          sed -i 's/\r$//' mvnw
+          chmod +x mvnw
+          ./mvnw -B verify
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run frontend tests
+        working-directory: frontend
+        run: npm test -- --watch=false
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+
+      - name: Validate dev Helm values
+        run: |
+          helm lint deploy/helm/app-chart --values deploy/helm/values/backend-dev.yaml
+          helm lint deploy/helm/app-chart --values deploy/helm/values/frontend-dev.yaml
+
+  deploy-dev:
+    name: Publish images and deploy dev
+    needs: test
+    if: github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-2' }}
+      EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME || 'observability-eks' }}
+      NAMESPACE: observability-dev
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials with GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push backend image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          docker build --tag "$REGISTRY/observability-backend:$IMAGE_TAG" backend
+          docker push "$REGISTRY/observability-backend:$IMAGE_TAG"
+
+      - name: Build and push frontend image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          docker build --tag "$REGISTRY/observability-frontend:$IMAGE_TAG" frontend
+          docker push "$REGISTRY/observability-frontend:$IMAGE_TAG"
+
+      - name: Configure kubectl
+        run: aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER_NAME"
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+
+      - name: Install NGINX Ingress Controller
+        run: |
+          helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+          helm repo update ingress-nginx
+          helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
+            --namespace ingress-nginx --create-namespace \
+            --set controller.service.type=LoadBalancer \
+            --wait --timeout 10m
+
+      - name: Deploy observability stack
+        run: |
+          kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+          kubectl apply --namespace "$NAMESPACE" -f deploy/k8s/otel-lgtm.yaml
+          kubectl rollout status deployment/otel-lgtm --namespace "$NAMESPACE" --timeout=10m
+
+      - name: Deploy backend
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          helm upgrade --install backend deploy/helm/app-chart \
+            --namespace "$NAMESPACE" \
+            --values deploy/helm/values/backend-dev.yaml \
+            --set-string image.repository="$REGISTRY/observability-backend" \
+            --set-string image.tag="$IMAGE_TAG" \
+            --atomic --wait --timeout 10m
+
+      - name: Deploy frontend
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          helm upgrade --install frontend deploy/helm/app-chart \
+            --namespace "$NAMESPACE" \
+            --values deploy/helm/values/frontend-dev.yaml \
+            --set-string image.repository="$REGISTRY/observability-frontend" \
+            --set-string image.tag="$IMAGE_TAG" \
+            --atomic --wait --timeout 10m
+
+      - name: Show dev URL
+        run: |
+          for attempt in $(seq 1 30); do
+            ADDRESS="$(kubectl get ingress frontend --namespace "$NAMESPACE" \
+              -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
+            if [ -z "$ADDRESS" ]; then
+              ADDRESS="$(kubectl get ingress frontend --namespace "$NAMESPACE" \
+                -o jsonpath='{.status.loadBalancer.ingress[0].ip}')"
+            fi
+            if [ -n "$ADDRESS" ]; then
+              echo "Dev application: http://$ADDRESS"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Ingress has no external address yet. Check the ingress controller and AWS load balancer." >&2
+          exit 1

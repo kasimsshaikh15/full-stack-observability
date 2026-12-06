@@ -20,4 +20,4 @@ resources:
 # Only the frontend is exposed; /api, /utils, and /otel are proxied to the backend by Nginx.
 ingress:
   enabled: true
-  host: observability.dev.example.com
+  host: ""

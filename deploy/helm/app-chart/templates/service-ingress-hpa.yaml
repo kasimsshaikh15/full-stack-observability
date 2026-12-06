@@ -27,6 +27,7 @@ spec:
       secretName: {{ .Values.ingress.tlsSecret }}
   {{- end }}
   rules:
+    {{- if .Values.ingress.host }}
     - host: {{ .Values.ingress.host | quote }}
       http:
         paths:
@@ -36,6 +37,16 @@ spec:
               service:
                 name: {{ include "app.name" . }}
                 port: { name: http }
+    {{- else }}
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "app.name" . }}
+                port: { name: http }
+    {{- end }}
 {{- end }}
 {{- if .Values.autoscaling.enabled }}
 ---
